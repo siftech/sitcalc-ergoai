@@ -1,0 +1,35 @@
+// From Knowledge in Action, p. 104
+:- symbol_context{enrolled/2, grade/3, prerequ/2}.
+enrolled:Fluent.
+grade:Fluent.
+
+// Transaction Precondition Axioms
+poss(change(?St, ?C,?G) ,?S) :- holds(grade(?St,?C,?G1), ?S),
+        ?G \= ?G1.
+poss(drop(?St,?C) ,?S) :- holds(enrolled(?St,?C),?S).
+poss(register(?St,?C), ?S) :-
+    \forall(?P)^(prerequ(?P,?C) ~~> holds(grade(?St,?P,?G),?S), ?G >= 50).
+
+// Successor State Axioms.
+// the changes to grades could be streamlined using \conflicts, I think.
+holds(enrolled(?St,?C), do(?A,?)) :- ?A = register(?St,?C).
+holds(not(enrolled(?St,?C)), do(?A,?)) :- ?A = drop(?St, ?C).
+holds(grade(?St,?C,?G), do(?A,?)) :- ?A = change(?St,?C, ?G).
+holds(not(grade(?St,?C,?G)), do(?A,?S)) :- ?A = change(?St,?C, ?G1),
+        ?G1 \= ?G, holds(grade(?St, ?C, ?G), ?S).
+
+
+// Initial Database
+holds(enrolled(john, c100), s0). 
+holds(enrolled(john,c200), s0).
+holds(grade(mary, c100,40), s0). 
+holds(grade(mary, c200,60), s0).
+prerequ(c200,m100).
+prerequ(c100,m100).
+
+init_sit_tests :- holds(enrolled(john, c100), s0), 
+        holds(enrolled(john,c200), s0),
+        holds(grade(mary, c100,40), s0), 
+        holds(grade(mary, c200,60), s0),
+        holds(prerequ(c200,m100), s0),
+        holds(prerequ(c100,m100), s0).

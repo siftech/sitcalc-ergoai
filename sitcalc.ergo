@@ -1,0 +1,137 @@
+:- use_argumentation_theory.
+
+// %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+// % HOLDS in situation calculus
+// % This is based on the Golog interpreter by the University of Toronto,
+// as I modified it, and then rewrote in Ergo. [2026/05/07:rpg]
+// %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+// Situations are represented by a sequence of events, in reverse
+// temporal order (i.e., the latest event first).  This was done
+// originally to make progression more efficient.  Possibly it's
+// a poor choice for this application. We should consider a new
+// representation for situations/histories.
+
+// If ?P is not a fluent expression, then it is a "timeless" literal,
+// and we should just call it.
+:- symbol_context{hilog/2, hilog/1}.
+hilogTermPred(?T, ?P) :- ?T ~ ?X,
+      ?X =.. [?H|?],
+      (
+        ?H = hilog(?P,?) \or ?H =  hilog(?P)
+      ).
+hilogTermTrans(?HT, ?T, ?M)  :- ?HT ~ ?X,
+        ?X =.. [?H|?_args],
+        (
+          ?H = hilog(?P,?) \or ?H =  hilog(?P)
+        ),
+        ?T0 =.. [?P|?_args],
+        p2h{?T0, ?T1},
+        ?T = ?T1@?M.
+
+holds(?P, ?) :- hilogTermPred(?P, ?Pred), \+ ?Pred:Fluent,
+        hilogTermTrans(?P, ?HP, \@), ?HP.
+
+@{inertia}
+holds(?P^^Fluent, [?_S|?Prev]) :- holds(?P, ?Prev).
+
+@{cause}
+holds(?P^^Fluent, [?Act|?Prev]) :- effect(?Act, ?Prev, ?P).
+
+\overrides(cause, inertia).
+
+holds(and(?P1, ?P2), ?S) :- !,
+    holds(?P1, ?S),
+    holds(?P2, ?S).
+
+holds(or(?P1, ?P2), ?S) :- !,
+    (holds(?P1, ?S) ; holds(?P2, ?S)).
+
+holds(neg(?P), ?S) :- !,
+    \+ holds(?P, ?S).   // Negation by failure
+
+holds(some(?V, ?P), ?S) :- !,
+    subv(?V, ?, ?P, ?P1),
+    holds(?P1, ?S).
+
+// ?T2 is ?T1 with ?X1 replaced by ?X2
+// subv(?X1, ?X2, ?T1, ?T2)
+subv(?, ?, ?T1, ?T2) :-
+    var(?T1), !,
+    ?T2 = ?T1.
+
+subv(?X1, ?X2, ?T1, ?T2) :-
+    ?T1 = ?X1, !,
+    ?T2 = ?X2.
+
+subv(?X1, ?X2, ?T1, ?T2) :-
+    ?T1 =..[?F|?L1],
+    subvl(?X1, ?X2, ?L1, ?L2),
+    ?T2 =..[?F|?L2].
+
+subvl(?, ?, [], []).
+
+subvl(?X1, ?X2, [?T1|?L1], [?T2|?L2]) :-
+    subv(?X1, ?X2, ?T1, ?T2),
+    subvl(?X1, ?X2, ?L1, ?L2).
+
+// ?P2 is ?P1 with all fluent functions replaced by their values at ?S
+// Currently this is not used, because there are no fluent functions
+// at present.
+subf(?P1, ?P2, ?) :-
+    var(?P1), !,
+    ?P2 = ?P1.
+
+subf(?P1, ?P2, ?S) :-
+    ?P1 =..[?F|?L1],
+    subfl(?L1, ?L2, ?S),
+    ?P3 =..[?F|?L2],
+    subf2(?P3, ?P2, ?S).
+
+subf2(?P3, ?P2, ?S) :-
+    ?P3:FluentFunction,
+    has_val(?P3, ?P2, ?S).
+
+subf2(?P2, ?P2, ?) :-
+    \+ ?P2:FluentFunction.
+
+subfl([], [], ?).
+
+subfl([?T1|?L1], [?T2|?L2], ?S) :-
+    subf(?T1, ?T2, ?S),
+    subfl(?L1, ?L2, ?S).
+
+// has_val(?F, ?V, []) :-
+//     currently(?F, ?V).
+
+// has_val(?F, ?V, [?Act|?S]) :-
+// 	ground(?F), !, // red cut [2004/10/27:rpg]
+//         \if sets_val(?Act, ?F, ?V1, ?S) \then ?V = ?V1 \else has_val(?F, ?V, ?S) .
+
+// // the following are NON-ground (see red cut)
+// has_val(?F, ?V, [?Act|?S]) :-
+//     sets_val(?Act, ?F, ?V1, ?S), ?V = ?V1.
+
+// // what this says is that if you look for a value of ?F in ?S,
+// // you must be sure that you are looking for a value of an ?F
+// // that has not been set by ?Act.  I wish I had a nicer way
+// // to do this... 27-Aug-2001, rpg
+// has_val(?F, ?V, [?Act|?S]) :-
+//         // bagof(?F, ?V1^sets_val(?Act, ?F, ?V1, ?S), ?As)
+//         \if ?As = bagof{?F | exists(?V1)^sets_val(?Act, ?F, ?V1, ?S)}
+//         \then disequality_constraint(?As, ?F)
+//         \else \true,
+// 	has_val(?F, ?V, ?S).
+
+// // my icky (SICStus-specific) disequality constraint predicate
+// // 27-Aug-2001, rpg
+// // disequality_constraint(?As, ?F)
+// // ?F is a non-ground term that must be constrained never to unify
+// // with any term in ?As.
+// disequality_constraint([], ?).
+// disequality_constraint([?T|?Ts], ?F) :-
+// 	dif(?T, ?F), disequality_constraint(?Ts, ?F).
+
+
+// sets_val(?Act, ?F, ?V, ?S) :-
+//     ?Act = e(?F, ?V) ; (causes_val(?Act, ?F, ?V, ?P), holds(?P, ?S)).
