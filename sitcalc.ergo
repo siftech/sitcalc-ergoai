@@ -24,6 +24,7 @@ holds(?P, do(?, ?Prev)) :- holds(?P, ?Prev).
 holds(?P, do(?Act,?Prev)) :- effect(?Act, ?Prev, ?P).
 
 \overrides(cause, inertia).
+\opposes(holds(?_X, ?_Sit), holds(not(?_X), ?_Sit)).
 
 holds(and(?P1, ?P2), ?S) :- !,
     holds(?P1, ?S),

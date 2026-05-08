@@ -3,21 +3,19 @@
 enrolled:Fluent.
 grade:Fluent.
 
-// Transaction Precondition Axioms
+// Precondition Axioms [not yet used]
 poss(change(?St, ?C,?G) ,?S) :- holds(grade(?St,?C,?G1), ?S),
         ?G \= ?G1.
 poss(drop(?St,?C) ,?S) :- holds(enrolled(?St,?C),?S).
 poss(register(?St,?C), ?S) :-
     \forall(?P)^(prerequ(?P,?C) ~~> holds(grade(?St,?P,?G),?S), ?G >= 50).
 
-// Successor State Axioms.
-// the changes to grades could be streamlined using \conflicts, I think.
-holds(enrolled(?St,?C), do(?A,?)) :- ?A = register(?St,?C).
-holds(not(enrolled(?St,?C)), do(?A,?)) :- ?A = drop(?St, ?C).
-holds(grade(?St,?C,?G), do(?A,?)) :- ?A = change(?St,?C, ?G).
-holds(not(grade(?St,?C,?G)), do(?A,?S)) :- ?A = change(?St,?C, ?G1),
-        ?G1 \= ?G, holds(grade(?St, ?C, ?G), ?S).
-
+// Effects axioms
+effect(register(?_St,?_C), ?, enrolled(?_St,?_C)).
+effect(drop(?_St, ?_C), ?, not(enrolled(?_St,?_C))).
+effect(change(?_St,?_C, ?_G), ?, grade(?_St,?_C,?_G)).
+effect(change(?_St,?_C, ?G1), ?, not(grade(?_St,?_C,?G))) :-
+        ?G1 \= ?G.
 
 // Initial Database
 holds(enrolled(john, c100), s0).
@@ -41,5 +39,16 @@ inertia_sit_tests :- holds(enrolled(john, c100), do(nada, s0)),
         holds(prerequ(c200,m100), do(nada, s0)),
         holds(prerequ(c100,m100), do(nada, s0)).
 
+change_sit_tests :- holds(enrolled(john, c100), do(change(mary, c100, 80), s0)),
+        holds(enrolled(john,c200), do(change(mary, c100, 80), s0)),
+        holds(not(grade(mary, c100, 40)), do(change(mary, c100, 80), s0)),
+        \+ holds(grade(mary, c100, 40), do(change(mary, c100, 80), s0)),
+        holds(grade(mary, c100, 80), do(change(mary, c100, 80), s0)),
+        holds(grade(mary, c200, 60), do(change(mary, c100, 80), s0)),
+        holds(prerequ(c200,m100), do(change(mary, c100, 80), s0)),
+        holds(prerequ(c100,m100), do(change(mary, c100, 80), s0)).
+
+
 tests :- init_sit_tests,
-        inertia_sit_tests.
+        inertia_sit_tests,
+        change_sit_tests.
