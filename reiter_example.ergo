@@ -20,16 +20,26 @@ holds(not(grade(?St,?C,?G)), do(?A,?S)) :- ?A = change(?St,?C, ?G1),
 
 
 // Initial Database
-holds(enrolled(john, c100), s0). 
+holds(enrolled(john, c100), s0).
 holds(enrolled(john,c200), s0).
-holds(grade(mary, c100,40), s0). 
+holds(grade(mary, c100,40), s0).
 holds(grade(mary, c200,60), s0).
 prerequ(c200,m100).
 prerequ(c100,m100).
 
-init_sit_tests :- holds(enrolled(john, c100), s0), 
+init_sit_tests :- holds(enrolled(john, c100), s0),
         holds(enrolled(john,c200), s0),
-        holds(grade(mary, c100,40), s0), 
+        holds(grade(mary, c100,40), s0),
         holds(grade(mary, c200,60), s0),
         holds(prerequ(c200,m100), s0),
         holds(prerequ(c100,m100), s0).
+
+inertia_sit_tests :- holds(enrolled(john, c100), do(nada, s0)),
+        holds(enrolled(john,c200), do(nada, s0)),
+        holds(grade(mary, c100,40), do(nada, s0)),
+        holds(grade(mary, c200,60), do(nada, s0)),
+        holds(prerequ(c200,m100), do(nada, s0)),
+        holds(prerequ(c100,m100), do(nada, s0)).
+
+tests :- init_sit_tests,
+        inertia_sit_tests.

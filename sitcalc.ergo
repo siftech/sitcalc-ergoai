@@ -14,29 +14,14 @@
 
 // If ?P is not a fluent expression, then it is a "timeless" literal,
 // and we should just call it.
-:- symbol_context{hilog/2, hilog/1}.
-hilogTermPred(?T, ?P) :- ?T ~ ?X,
-      ?X =.. [?H|?],
-      (
-        ?H = hilog(?P,?) \or ?H =  hilog(?P)
-      ).
-hilogTermTrans(?HT, ?T, ?M)  :- ?HT ~ ?X,
-        ?X =.. [?H|?_args],
-        (
-          ?H = hilog(?P,?) \or ?H =  hilog(?P)
-        ),
-        ?T0 =.. [?P|?_args],
-        p2h{?T0, ?T1},
-        ?T = ?T1@?M.
-
 holds(?P, ?) :- hilogTermPred(?P, ?Pred), \+ ?Pred:Fluent,
         hilogTermTrans(?P, ?HP, \@), ?HP.
 
 @{inertia}
-holds(?P^^Fluent, [?_S|?Prev]) :- holds(?P, ?Prev).
+holds(?P, do(?, ?Prev)) :- holds(?P, ?Prev).
 
 @{cause}
-holds(?P^^Fluent, [?Act|?Prev]) :- effect(?Act, ?Prev, ?P).
+holds(?P, do(?Act,?Prev)) :- effect(?Act, ?Prev, ?P).
 
 \overrides(cause, inertia).
 
@@ -135,3 +120,21 @@ subfl([?T1|?L1], [?T2|?L2], ?S) :-
 
 // sets_val(?Act, ?F, ?V, ?S) :-
 //     ?Act = e(?F, ?V) ; (causes_val(?Act, ?F, ?V, ?P), holds(?P, ?S)).
+
+// Ancillary predicates to help with translating between fluents
+// and static predicates.
+:- symbol_context{hilog/2, hilog/1}.
+hilogTermPred(?T, ?P) :- ?T ~ ?X,
+      ?X =.. [?H|?],
+      (
+        ?H = hilog(?P,?) \or ?H =  hilog(?P)
+      ).
+hilogTermTrans(?HT, ?T, ?M)  :- ?HT ~ ?X,
+        ?X =.. [?H|?_args],
+        (
+          ?H = hilog(?P,?) \or ?H =  hilog(?P)
+        ),
+        ?T0 =.. [?P|?_args],
+        p2h{?T0, ?T1},
+        ?T = ?T1@?M.
+
